@@ -13,7 +13,7 @@ export interface ChatLaunchDeps {
   platform: NodeJS.Platform
   isFile(p: string): boolean
   isExecutable(p: string): boolean
-  /** where.exe's matches for a name: PATH folders in order */
+  /** the matches where.exe would list for a name (systemWhere): PATH folders in order */
   where(name: string): Promise<string[]>
   loginShell(): string | null
   /** Windows' PATHEXT: the extensions cmd.exe tries in order (default .COM;.EXE;.BAT;.CMD) */
@@ -25,9 +25,9 @@ const LAUNCH_EXTS = ['.exe', '.bat', '.cmd']
 const DEFAULT_PATHEXT = '.COM;.EXE;.BAT;.CMD'
 
 /**
- * The match cmd.exe runs: where.exe lists the PATH folders in order, so the first folder with a launchable file wins;
- * in that folder the first extension in PATHEXT order wins, which is the one cmd.exe tries first. where.exe itself does
- * not list a folder's matches in PATHEXT order, so they are sorted here.
+ * The match cmd.exe runs: the matches come in PATH folder order, so the first folder with a launchable file wins; in
+ * that folder the first extension in PATHEXT order wins, which is the one cmd.exe tries first. A folder's matches are
+ * sorted here, whatever order they come in.
  */
 function firstLaunchable(hits: string[], pathext: string): ChatLaunch | null {
   const ext = (p: string): string => win32.extname(p).toLowerCase()
@@ -69,12 +69,7 @@ export async function resolveChatLaunch(command: string, deps: ChatLaunchDeps): 
 
   if (!/[\s/\\"']/.test(command)) {
     if (!win) return viaShell()
-    let hits: string[] = []
-    try {
-      hits = await deps.where(command)
-    } catch {
-      // where.exe failed: no program found
-    }
+    const hits = await deps.where(command)
     return firstLaunchable(hits, deps.pathext ?? process.env.PATHEXT ?? DEFAULT_PATHEXT) ?? none()
   }
 

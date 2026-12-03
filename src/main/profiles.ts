@@ -5,6 +5,7 @@ import { posix, win32 } from 'node:path'
 import { isUuid } from '../shared/protocol'
 import type { ProfileDef, ShellFamily, TabKind } from '../shared/types'
 import { isWindowsPath } from './path-key'
+import { systemWhereSync } from './win-path'
 
 export interface DetectDeps {
   exists(path: string): boolean
@@ -84,7 +85,7 @@ export function systemPosixDetectDeps(): PosixDetectDeps {
   return { loginShell: loginShell(), etcShells, exists: existsSync }
 }
 
-/** The shells installed here: Windows' own (where.exe, wsl.exe) or the POSIX ones. */
+/** The shells installed here: Windows' own (PATH, wsl.exe) or the POSIX ones. */
 export function detectInstalledProfiles(): ProfileDef[] {
   return process.platform === 'win32' ? detectProfiles(systemDetectDeps()) : detectPosixProfiles(systemPosixDetectDeps())
 }
@@ -97,7 +98,7 @@ export function mergeProfiles(detected: ProfileDef[], user: ProfileDef[]): Profi
 
 /**
  * The settings' profiles merged with the shells installed on this machine, and a notice for each profile whose
- * program is missing. The installed shells are detected once: detection starts processes (where.exe, wsl.exe).
+ * program is missing. The installed shells are detected once: detection reads PATH and starts wsl.exe.
  */
 export function profileResolver(detect: () => ProfileDef[], exists: (p: string) => boolean): (custom: ProfileDef[]) => { profiles: ProfileDef[]; notices: string[] } {
   let detected: ProfileDef[] | null = null
@@ -322,14 +323,7 @@ export function systemDetectDeps(): DetectDeps {
   return {
     exists: existsSync,
     env: process.env,
-    findInPath: (exe) => {
-      try {
-        const out = execFileSync('where.exe', [exe], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })
-        return out.split(/\r?\n/).map((l) => l.trim()).find((l) => l.length > 0) ?? null
-      } catch {
-        return null
-      }
-    },
+    findInPath: (exe) => systemWhereSync(exe)[0] ?? null,
     listWslDistros: () => {
       try {
         return parseWslList(execFileSync('wsl.exe', ['-l', '-q'], { windowsHide: true, timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] }))

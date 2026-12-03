@@ -99,11 +99,6 @@ describe('resolveChatLaunch on Windows', () => {
     expect(await resolveChatLaunch('', deps)).toEqual({ how: 'none', reason: reason('') })
     expect(deps.asked).toEqual([])
   })
-
-  it('a where that fails is no program found', async () => {
-    const deps: ChatLaunchDeps = { ...fake('win32'), where: () => Promise.reject(new Error('where.exe is missing')) }
-    expect(await resolveChatLaunch('claude', deps)).toEqual({ how: 'none', reason: reason('claude') })
-  })
 })
 
 describe('resolveChatLaunch on Linux and macOS', () => {
