@@ -73,6 +73,7 @@ import { createLogger } from './log'
 import { PanelRoom } from './panel-room'
 import { resizeWindow } from './resize-window'
 import { findExecutable, isExecutableFile } from './login-env'
+import { systemWhere } from './win-path'
 import { migrateLook } from './look-migration'
 import { macMenuTemplate } from './mac-menu'
 import { bundleOf, createMacUpdateBackend, feedFileUrl, prepareUpdate, releasePage, startSwap } from './mac-update'
@@ -226,10 +227,7 @@ const chatLaunchDeps: ChatLaunchDeps = {
     }
   },
   isExecutable: isExecutableFile,
-  where: async (name) => {
-    const r = await execRunner('where.exe', [name])
-    return r.code === 0 ? r.stdout.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0) : []
-  },
+  where: systemWhere,
   loginShell
 }
 
@@ -926,7 +924,7 @@ function bootstrap(): void {
   let claudeCli: ClaudeCli | null | undefined
   // looked up once: on Linux this starts the login shell
   const findingClaude = process.platform === 'win32'
-    ? resolveClaude(execRunner)
+    ? resolveClaude(systemWhere)
     : resolveClaudePosix({ run: execRunner, shell: loginShell(), env: process.env, isExecutable: isExecutableFile })
   void findingClaude.then((cli) => { claudeCli = cli })
   // Windows: Claude Code runs a Claude tab's statusLine and hooks through Git Bash, whose runtime an idle process keeps sound

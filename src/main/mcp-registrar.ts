@@ -1,6 +1,7 @@
 import { execFile, spawn } from 'node:child_process'
 import { applyEnvPatch, type EnvPatch } from './child-env'
 import { findExecutable, loginShellPath } from './login-env'
+import { systemWhere } from './win-path'
 
 export interface RunResult {
   code: number
@@ -85,10 +86,9 @@ export async function resolveClaudePosix(o: { run: Runner; shell: string | null;
   return file ? { file, viaCmd: false, env: { ...o.env, PATH: pathVar } } : null
 }
 
-export async function resolveClaude(run: Runner): Promise<ClaudeCli | null> {
-  const r = await run('where.exe', ['claude'])
-  if (r.code !== 0) return null
-  const lines = r.stdout.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0)
+/** Windows: the first claude.exe on PATH, else the first .cmd / .bat shim; `where` lists the matches as where.exe would (systemWhere) */
+export async function resolveClaude(where: (name: string) => Promise<string[]>): Promise<ClaudeCli | null> {
+  const lines = await where('claude')
   const exe = lines.find((l) => l.toLowerCase().endsWith('.exe'))
   if (exe) return { file: exe, viaCmd: false }
   const shim = lines.find((l) => /\.(cmd|bat)$/i.test(l))
@@ -135,7 +135,7 @@ export async function ensureMcpRegistered(o: {
   if (o.exec) {
     call = o.exec
   } else {
-    const cli = await (o.resolve ?? (() => resolveClaude(o.run)))()
+    const cli = await (o.resolve ?? (() => resolveClaude(systemWhere)))()
     if (!cli) return 'no-claude'
     call = (args) => runClaude(o.run, cli, args, o.env)
   }
